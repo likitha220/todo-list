@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-Do List</title>
+<style>
+:root{--bg:#eef2f9;--card:#fff;--ink:#14203b;--muted:#5b6788;--line:#d9e0ee;--accent:#2a55f5;--accent-ink:#fff;--danger:#c93a3a;--done:#1f9d63}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1424;--card:#161e33;--ink:#e8edf8;--muted:#9aa6c4;--line:#27314d;--accent:#7b9bff;--accent-ink:#0e1424;--danger:#ff7b7b;--done:#4cd698;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.5;padding:clamp(1rem,5vw,3rem) 1rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{max-width:560px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(1.25rem,4vw,2rem)}
+h1{margin:0 0 .25rem;font-size:1.8rem;letter-spacing:-.02em}
+.sub{margin:0 0 1.25rem;color:var(--muted)}
+form{display:flex;gap:.5rem}
+input[type=text]{flex:1;min-width:0;font:inherit;padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:.6rem .9rem}
+.add{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.filters{display:flex;gap:.4rem;margin:1.25rem 0 .75rem}
+.filters button{padding:.3rem .8rem;border-radius:999px;font-size:.9rem}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:.75rem;padding:.7rem 0;border-top:1px solid var(--line)}
+li input{width:1.2rem;height:1.2rem;accent-color:var(--done);flex:none}
+li label{flex:1;word-break:break-word;cursor:pointer}
+li.done label{text-decoration:line-through;color:var(--muted)}
+.del{border:none;background:none;color:var(--danger);padding:.3rem .5rem}
+.del:hover{text-decoration:underline}
+.empty{color:var(--muted);text-align:center;padding:1.5rem 0;border-top:1px solid var(--line)}
+footer{display:flex;justify-content:space-between;align-items:center;margin-top:.5rem;padding-top:.75rem;border-top:1px solid var(--line);color:var(--muted);font-size:.95rem}
+footer button{font-size:.9rem;padding:.3rem .7rem}
+.msg{color:var(--danger);min-height:1.4em;margin:.4rem 0 0;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>To-Do List</h1>
+  <p class="sub">Your tasks are saved in this browser, so they’re still here after a reload.</p>
+  <form id="form">
+    <label for="task" hidden>New task</label>
+    <input type="text" id="task" placeholder="Add a task" maxlength="120" autocomplete="off">
+    <button class="add" type="submit">Add task</button>
+  </form>
+  <p class="msg" id="msg" role="alert"></p>
+  <div class="filters" role="group" aria-label="Filter tasks">
+    <button type="button" data-f="all" aria-pressed="true">All</button>
+    <button type="button" data-f="active" aria-pressed="false">Active</button>
+    <button type="button" data-f="done" aria-pressed="false">Completed</button>
+  </div>
+  <ul id="list"></ul>
+  <footer>
+    <span id="count" aria-live="polite"></span>
+    <button type="button" id="clear">Clear completed</button>
+  </footer>
+</main>
+<script>
+(function () {
+  var KEY = "todo-tasks";
+  var tasks = load(), filter = "all";
+  var list = document.getElementById("list"), input = document.getElementById("task");
+  var msg = document.getElementById("msg"), count = document.getElementById("count");
+
+  function load() {
+    try { var d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; }
+    catch (e) { return []; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(tasks)); }
+    catch (e) { msg.textContent = "Couldn’t save tasks in this browser."; }
+  }
+
+  function render() {
+    list.innerHTML = "";
+    var shown = tasks.filter(function (t) {
+      return filter === "all" || (filter === "done" ? t.done : !t.done);
+    });
+    if (!shown.length) {
+      var e = document.createElement("li");
+      e.className = "empty";
+      e.textContent = tasks.length ? "No tasks in this view." : "No tasks yet. Add your first one above.";
+      list.appendChild(e);
+    }
+    shown.forEach(function (t) {
+      var li = document.createElement("li");
+      if (t.done) li.className = "done";
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = t.done; cb.id = "t" + t.id;
+      cb.addEventListener("change", function () { t.done = cb.checked; save(); render(); });
+      var lb = document.createElement("label");
+      lb.htmlFor = cb.id; lb.textContent = t.text;
+      var del = document.createElement("button");
+      del.className = "del"; del.type = "button"; del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete task: " + t.text);
+      del.addEventListener("click", function () {
+        tasks = tasks.filter(function (x) { return x.id !== t.id; }); save(); render();
+      });
+      li.append(cb, lb, del);
+      list.appendChild(li);
+    });
+    var left = tasks.filter(function (t) { return !t.done; }).length;
+    count.textContent = left + (left === 1 ? " task left" : " tasks left");
+  }
+
+  document.getElementById("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var text = input.value.trim();
+    if (!text) { msg.textContent = "Type a task before adding it."; return; }
+    msg.textContent = "";
+    tasks.push({ id: Date.now(), text: text, done: false });
+    input.value = ""; save(); render(); input.focus();
+  });
+  document.querySelectorAll(".filters button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      filter = b.dataset.f;
+      document.querySelectorAll(".filters button").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+      render();
+    });
+  });
+  document.getElementById("clear").addEventListener("click", function () {
+    tasks = tasks.filter(function (t) { return !t.done; }); save(); render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
